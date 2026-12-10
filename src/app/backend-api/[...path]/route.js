@@ -5,15 +5,17 @@ import { URL } from "node:url"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-const BACKEND_ORIGIN =
-  process.env.BACKEND_ORIGIN ||
-  "https://foodsaas-backend-aoyrcg-0e6a59-151-243-3-122.traefik.me"
+const FALLBACK_ORIGINS = [
+  "https://foodsaasbackend-z8fd2mne.b4a.run",
+  "https://foodsaas-backend-aoyrcg-0e6a59-151-243-3-122.traefik.me",
+]
 
 const HOP_BY_HOP = new Set([
   "connection",
   "content-length",
   "host",
   "keep-alive",
+  "origin",
   "proxy-authenticate",
   "proxy-authorization",
   "te",
@@ -21,6 +23,48 @@ const HOP_BY_HOP = new Set([
   "transfer-encoding",
   "upgrade",
 ])
+
+function stripSlash(value) {
+  return String(value || "").replace(/\/$/, "")
+}
+
+function originFromPublicApiUrl(value) {
+  if (!value || value.startsWith("/")) return ""
+  if (/localhost|127\.0\.0\.1/i.test(value)) return ""
+  try {
+    const url = new URL(value)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return ""
+  }
+}
+
+function backendOrigins() {
+  const origins = [
+    process.env.BACKEND_ORIGIN,
+    originFromPublicApiUrl(process.env.NEXT_PUBLIC_API_URL),
+    ...FALLBACK_ORIGINS,
+  ]
+    .map(stripSlash)
+    .filter(Boolean)
+
+  return [...new Set(origins)]
+}
+
+function isDeadUpstream(upstream) {
+  if (!upstream || upstream.status >= 500) return true
+  const body = upstream.body?.toString("utf8") || ""
+  if (
+    upstream.status === 404 &&
+    (body.trim() === "not found" ||
+      body.includes("DEPLOYMENT_NOT_FOUND") ||
+      body.includes("x-cache") ||
+      !body.trim().startsWith("{"))
+  ) {
+    return true
+  }
+  return false
+}
 
 function proxyRequest(url, { method, headers, body }) {
   return new Promise((resolve, reject) => {
@@ -54,11 +98,21 @@ function proxyRequest(url, { method, headers, body }) {
   })
 }
 
+function toResponse(upstream) {
+  const outHeaders = new Headers()
+  const contentType = upstream.headers["content-type"]
+  if (contentType) outHeaders.set("content-type", contentType)
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: outHeaders,
+  })
+}
+
 async function proxy(request, context) {
   const { path } = await context.params
   const pathStr = Array.isArray(path) ? path.join("/") : path || ""
   const search = new URL(request.url).search
-  const target = `${BACKEND_ORIGIN.replace(/\/$/, "")}/api/${pathStr}${search}`
 
   const headers = {}
   for (const [key, value] of request.headers.entries()) {
@@ -74,23 +128,30 @@ async function proxy(request, context) {
     headers["content-length"] = String(body.length)
   }
 
-  try {
-    const upstream = await proxyRequest(target, { method, headers, body })
-    const outHeaders = new Headers()
-    const contentType = upstream.headers["content-type"]
-    if (contentType) outHeaders.set("content-type", contentType)
-
-    return new Response(upstream.body, {
-      status: upstream.status,
-      headers: outHeaders,
-    })
-  } catch (error) {
-    console.error("Backend proxy error:", error)
-    return Response.json(
-      { status: 502, error: "Unable to reach the API server." },
-      { status: 502 }
-    )
+  let lastError = null
+  for (const origin of backendOrigins()) {
+    const target = `${origin}/api/${pathStr}${search}`
+    try {
+      const upstream = await proxyRequest(target, { method, headers, body })
+      if (isDeadUpstream(upstream)) {
+        lastError = new Error(`${origin} returned ${upstream.status}`)
+        continue
+      }
+      return toResponse(upstream)
+    } catch (error) {
+      lastError = error
+    }
   }
+
+  console.error("Backend proxy error:", lastError)
+  return Response.json(
+    {
+      status: 502,
+      error:
+        "Unable to reach the API server. Start the Back4App container or set BACKEND_ORIGIN on Vercel.",
+    },
+    { status: 502 }
+  )
 }
 
 export const GET = proxy
