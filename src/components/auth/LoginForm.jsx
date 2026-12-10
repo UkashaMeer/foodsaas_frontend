@@ -1,6 +1,6 @@
 import { useAuthDialogState } from "@/store/useAuthDialogState";
 import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { useLogin } from "@/api/user/auth/useLogin";
 import { useEffect, useState } from "react";
@@ -50,6 +50,7 @@ export default function LoginForm() {
         <Dialog className="flex text-center px-4" open={showLogin} onOpenChange={closeLogin}>
             <DialogContent>
                 <DialogTitle className="text-2xl font-bold">Login</DialogTitle>
+                <DialogDescription>Sign in with your email and password.</DialogDescription>
                 <form onSubmit={handleSubmit} className="flex flex-col gap-2">
                     <Input
                         type="Email"

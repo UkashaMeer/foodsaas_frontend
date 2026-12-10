@@ -4,7 +4,7 @@ import { getItems } from "@/api/user/items/getItems";
 import { toast } from "sonner";
 import ItemCard from "./ItemCard";
 import ItemDialog from "./ItemDialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Spinner } from "../ui/spinner";
 
 const slides = [
@@ -28,9 +28,11 @@ export default function HomePageComponent() {
         setOpen(true)
     }
 
-    if (isError) {
-        toast.error("Failed to load items." || error)
-    }
+    useEffect(() => {
+        if (isError) {
+            toast.error(error?.message || "Failed to load items.")
+        }
+    }, [isError, error])
 
     return (
         <main className="">

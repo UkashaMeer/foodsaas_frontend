@@ -5,7 +5,6 @@ import { ChevronDown, MapPin, Edit, MapPinCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAddressStore } from '@/store/useAddressStore'
 import { cn } from '@/lib/utils'
-import AddressPopup from '../AddressPopup'
 
 export default function LocationComponent() {
   const {
@@ -102,8 +101,6 @@ export default function LocationComponent() {
           )}
         </div>
       </div>
-
-      <AddressPopup />
     </>
   )
 }

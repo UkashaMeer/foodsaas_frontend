@@ -3,6 +3,7 @@
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogTitle,
 } from "@/components/ui/dialog"
 import { useState } from "react" 
@@ -64,6 +65,7 @@ export default function RegisterForm() {
         <Dialog className="flex text-center px-4" open={showRegister} onOpenChange={closeRegister}>
             <DialogContent>
                 <DialogTitle className="text-2xl font-bold">Register</DialogTitle>
+                <DialogDescription>Create an account to place orders and save your delivery address.</DialogDescription>
 
                 <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                     <Input
