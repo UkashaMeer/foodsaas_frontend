@@ -6,6 +6,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const FALLBACK_ORIGINS = [
+  "https://foodsaas-backend-aoyrcg-07c13e-151-243-3-122.sslip.io",
   "https://foodsaasbackend-z8fd2mne.b4a.run",
   "https://foodsaas-backend-aoyrcg-0e6a59-151-243-3-122.traefik.me",
 ]
@@ -148,7 +149,7 @@ async function proxy(request, context) {
     {
       status: 502,
       error:
-        "Unable to reach the API server. Start the Back4App container or set BACKEND_ORIGIN on Vercel.",
+        "Unable to reach the API server. The Dokploy/Traefik host returned 502 — the Node container is not running.",
     },
     { status: 502 }
   )
