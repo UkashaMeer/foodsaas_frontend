@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from 'react'
 import { Navigation, MapPin, Loader2 } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,46 +34,109 @@ const AddressPopup = () => {
   const markerRef = useRef(null)
   const searchTimeoutRef = useRef(null)
 
-  useEffect(() => {
-    const hasAddress = localStorage.getItem('userAddress')
-    if (!hasAddress) {
-      setTimeout(() => setAddressPopupOpen(true), 1000)
+  const destroyMap = () => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.remove()
+      mapInstanceRef.current = null
+      markerRef.current = null
     }
-  }, [setAddressPopupOpen])
+  }
 
-  useEffect(() => {
-    if (isAddressPopupOpen && !window.L) {
-      const link = document.createElement('link')
-      link.rel = 'stylesheet'
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
-      document.head.appendChild(link)
+  const loadLeaflet = () => {
+    if (typeof window === 'undefined') return Promise.reject(new Error('No window'))
+    if (window.L) return Promise.resolve(window.L)
+
+    return new Promise((resolve, reject) => {
+      if (!document.querySelector('link[data-leaflet-css]')) {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+        link.setAttribute('data-leaflet-css', 'true')
+        document.head.appendChild(link)
+      }
+
+      const existingScript = document.querySelector('script[data-leaflet-js]')
+      if (existingScript) {
+        existingScript.addEventListener('load', () => resolve(window.L))
+        existingScript.addEventListener('error', reject)
+        return
+      }
 
       const script = document.createElement('script')
       script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
       script.async = true
-      script.onload = initMap
+      script.setAttribute('data-leaflet-js', 'true')
+      script.onload = () => resolve(window.L)
+      script.onerror = reject
       document.head.appendChild(script)
+    })
+  }
 
-      return () => {
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.remove()
-        }
-      }
-    } else if (isAddressPopupOpen && window.L) {
-      setTimeout(initMap, 100)
+  useEffect(() => {
+    const hasAddress = localStorage.getItem('userAddress')
+    if (!hasAddress) {
+      const timer = setTimeout(() => setAddressPopupOpen(true), 1000)
+      return () => clearTimeout(timer)
     }
+  }, [setAddressPopupOpen])
+
+  useEffect(() => {
+    if (!isAddressPopupOpen) {
+      destroyMap()
+      return
+    }
+
+    let cancelled = false
+
+    const setup = async () => {
+      try {
+        await loadLeaflet()
+        if (cancelled) return
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        if (cancelled) return
+        initMap()
+        requestAnimationFrame(() => {
+          mapInstanceRef.current?.invalidateSize?.()
+        })
+      } catch (error) {
+        console.error('Leaflet not loaded', error)
+      }
+    }
+
+    setup()
+
+    return () => {
+      cancelled = true
+      destroyMap()
+    }
+    // Map setup should only re-run when the dialog opens or closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAddressPopupOpen])
 
   const initMap = () => {
-    if (!window.L) {
-      console.error('Leaflet not loaded')
+    if (!window.L || !mapRef.current) {
+      return
+    }
+
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.invalidateSize()
+      return
+    }
+
+    if (mapRef.current._leaflet_id) {
       return
     }
 
     const defaultLat = 24.8607
     const defaultLng = 67.0011
 
-    const map = window.L.map(mapRef.current).setView([defaultLat, defaultLng], 13)
+    let map
+    try {
+      map = window.L.map(mapRef.current).setView([defaultLat, defaultLng], 13)
+    } catch (error) {
+      console.error('Map init failed', error)
+      return
+    }
 
     window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors'
@@ -280,6 +343,9 @@ const AddressPopup = () => {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden p-0">
         <DialogHeader className="p-4 pb-0">
           <DialogTitle className="text-xl font-bold">Select Your Delivery Address</DialogTitle>
+          <DialogDescription>
+            Search, click the map, or use your current location to set a delivery address.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="p-4 space-y-6 overflow-y-auto max-h-[calc(90vh-80px)]">

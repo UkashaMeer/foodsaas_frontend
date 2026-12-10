@@ -1,7 +1,7 @@
 import { jwtDecode } from 'jwt-decode'
 import { v4 as uuidv4 } from 'uuid';
 import React, { useMemo, useState } from 'react'
-import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { X, Plus, Minus, ShoppingCart, Clock, Star } from 'lucide-react'
 import { useAddToCart } from '@/api/user/cart/useAddToCart'
 import { toast } from 'sonner';
@@ -112,6 +112,10 @@ export default function ItemDialog({ item, open, setOpen }) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="max-w-3xl w-full max-h-[90vh] p-0 gap-0 bg-white overflow-hidden flex flex-col">
+                <DialogTitle className="sr-only">{item.name}</DialogTitle>
+                <DialogDescription className="sr-only">
+                    {item.details || "View item details and add it to your cart."}
+                </DialogDescription>
                 <div className="relative h-64 overflow-hidden group shrink-0">
                     <div
                         className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"

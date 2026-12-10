@@ -7,6 +7,8 @@ import {
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
+    DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "../ui/button"
 import { useState } from "react"
@@ -76,6 +78,10 @@ export default function VerifyEmailForm() {
             onEscapeKeyDown={(e) => e.preventDefault()}
         >
             <DialogContent className="w-full max-w-sm p-2 sm:max-w-md">
+                <DialogTitle className="sr-only">Verify Your Email</DialogTitle>
+                <DialogDescription className="sr-only">
+                    Enter the 6-digit code sent to your email to continue.
+                </DialogDescription>
                 <form
                     className="w-full flex flex-col items-center justify-center gap-4 sm:gap-6 p-2 sm:p-6"
                     onSubmit={handleSubmit}

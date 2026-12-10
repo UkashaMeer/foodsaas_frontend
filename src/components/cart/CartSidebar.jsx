@@ -27,7 +27,6 @@ export default function CartSidebar() {
     const { guestId } = useGuestStore()
 
     useEffect(() => {
-
         let userId = null
 
         const token = typeof window !== "undefined" && localStorage.getItem("token")
@@ -40,6 +39,8 @@ export default function CartSidebar() {
                 console.error("JWT Decode Error: ", err)
             }
         }
+
+        if (!userId && !guestId) return
 
         const payload = {
             userId: userId,
@@ -55,11 +56,10 @@ export default function CartSidebar() {
             }
         })
 
-    }, [showCart])
+    }, [showCart, guestId, mutate])
 
     const router = useRouter()
     const cartItems = data?.cartItems || []
-    console.log(cartItems)
     const totalAmount = cartItems.reduce((sum, item) => sum + item.subtotal, 0)
     const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
